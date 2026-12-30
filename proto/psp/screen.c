@@ -1152,7 +1152,7 @@ static void s_lay_node(int ni, float ax, float ay, float aw, float ah) {
 				unsigned col = n->color ? (unsigned)n->color : 0xFFD8D8D8;
 				if (!sens) col = n->icolor ? (unsigned)n->icolor : 0x80A0A0A0;
 				else if (sel && n->scolor) col = n->scolor;          /* selected_color covers selected_hover too (Ren'Py) */
-				else if (focused) col = n->hcolor ? (unsigned)n->hcolor : 0xFFFFFFFF;
+				else if (focused) col = n->hcolor ? (unsigned)n->hcolor : 0xFF30D8FF;
 				s_lay_h = h - s_x(n)->pdb; s_text_fit = tfit; s_text_draw(n, x, y, w - s_x(n)->pdr, s_pad(n->padx, 4), s_pad(n->pady, 1), col | 0xFF000000);
 			}
 		} else {
@@ -1285,8 +1285,7 @@ static void s_lay_node(int ni, float ax, float ay, float aw, float ah) {
 		break; }
 	default: break;
 	}
-	if (focused && w * h < gw * gh * 0.5f) { s_frame(x - 2, y - 2, w + 4, h + 4, 0xC0000000, 1);   /* (not on a click-anywhere button) */
-		 s_frame(x, y, w, h, 0xFF30D8FF, 2); }   /* amber ring, dark edge */
+	/* focus ring off */
 }
 
 /* layout of every shown screen (bottom to top); a modal screen hides the focus of the ones below it */

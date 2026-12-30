@@ -4153,7 +4153,9 @@ static void update(void) {
 	int in_game = state == ST_SAY || state == ST_PAUSE || state == ST_TRANS || state == ST_RUN || state == ST_MENU || state == ST_MOVIE;
 	int was_skipping = skipping;
 	/* Triangle held: skip (not with L / R: L+R+Triangle is a chord; not on the keyboard, where it types a space) */
-	skipping = ((pad_now & PSP_CTRL_TRIANGLE) && !(pad_now & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) && in_game && state != ST_INPUT) || (autoplay_skip && in_game);
+	int skip_ok = in_game && state != ST_INPUT && state != ST_MENU;
+	int down_skip = (pad_now & PSP_CTRL_DOWN) && state == ST_SAY;
+	skipping = (((pad_now & PSP_CTRL_TRIANGLE) || down_skip) && !(pad_now & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) && skip_ok) || (autoplay_skip && in_game);
 	if (was_skipping && !skipping) music_pending_tick();
 	music_pending_tick();
 	if ((debug_flags & 16384) && is_pers && pressed(PSP_CTRL_CROSS) && in_game) pers_dirty = 1;   /* debug: rewrite persistent.bin on every Cross */
@@ -4201,10 +4203,11 @@ static void update(void) {
 	case ST_RUN: run(); break;
 	case ST_SAY:
 		if (pressed(PSP_CTRL_START)) { open_sys(); break; }
-		if (pressed(PSP_CTRL_SQUARE) || (m_wheel < 0 && !s_scrolled)) { back_state = ST_SAY; hist_scroll = 0; set_state(ST_HISTORY); break; }   /* (wheel up: Ren'Py rolls back; here the history) */
-		if (box_hidden) { if (pad_now & ~pad_prev & 0xF3F9) box_hidden = 0; break; }
-		if (pressed(PSP_CTRL_CIRCLE)) { if (prefs.mouse) open_sys(); else box_hidden = 1; break; }   /* mouse: the right click (game menu) */
-		if (prefs.mouse && pressed(PSP_CTRL_LTRIGGER)) { box_hidden = 1; break; }                  /* (then L hides the box) */
+		if (box_hidden) { if (pressed(PSP_CTRL_SELECT) || pressed(PSP_CTRL_CROSS) || pressed(PSP_CTRL_CIRCLE)) box_hidden = 0; break; }
+		if (pressed(PSP_CTRL_SELECT) && !(pad_now & PSP_CTRL_RTRIGGER)) { box_hidden = 1; break; }
+		if (pressed(PSP_CTRL_RIGHT) || pressed(PSP_CTRL_SQUARE) || (m_wheel < 0 && !s_scrolled)) { back_state = ST_SAY; hist_scroll = 0; set_state(ST_HISTORY); break; }
+		if (pressed(PSP_CTRL_LEFT)) { prefs.afm = prefs.afm ? 0 : 2; break; }
+		if (pressed(PSP_CTRL_CIRCLE)) { if (prefs.mouse) open_sys(); else box_hidden = 1; break; }
 		{
 			const char *lim = say_lim(), *pe = page_end();
 			int shown_all = lim >= pe, more_pages = (say_page + 1) * say_ps < nlines;
