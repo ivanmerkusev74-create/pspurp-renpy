@@ -879,7 +879,7 @@ static void py_class_attrs(void) {     /* class attribute holders, fresh (Cls.co
 	}
 }
 static void py_setup(unsigned heap_kb) {
-	hp_limit = heap_kb > 40000 ? 2u << 20 : 512u << 10;      /* 64 MB models: 2 MB of objects; PSP-1000: 512 KB */
+	hp_limit = heap_kb > 40000 ? 12u << 20 : 512u << 10;     /* 64 MB models: 12 MB for big VNs like Tiny Bunny */
 	if (!hp) h_new(2, -1, 0);
 	py_class_attrs();
 	if (nsub || ncls) lr_printf("py", "subs=%d classes=%d heap_limit_kb=%u init=%d", nsub, ncls, hp_limit >> 10, init_sub);
