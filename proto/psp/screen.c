@@ -1285,7 +1285,8 @@ static void s_lay_node(int ni, float ax, float ay, float aw, float ah) {
 		break; }
 	default: break;
 	}
-	/* focus ring off */
+	if (focused && w * h < gw * gh * 0.5f) { s_frame(x - 2, y - 2, w + 4, h + 4, 0xC0000000, 1);   /* (not on a click-anywhere button) */
+		 s_frame(x, y, w, h, 0xFF30D8FF, 2); }   /* amber ring, dark edge */
 }
 
 /* layout of every shown screen (bottom to top); a modal screen hides the focus of the ones below it */

@@ -4129,18 +4129,7 @@ static void update(void) {
 	pspurp_remote_apply(&pad);
 	pad_prev = pad_now; pad_now = pad.Buttons; pad_ly = pad.Ly;
 	m_eat = 0;
-	static int r_chord; static unsigned raw_prev; unsigned r_edge = pad_now & ~raw_prev & PSP_CTRL_RTRIGGER; raw_prev = pad_now;   /* (pad_prev may lack the stripped R) */
-	if (!(pad_now & PSP_CTRL_RTRIGGER)) r_chord = 0;
-	if ((pad_now & PSP_CTRL_SELECT) && !(pad_now & PSP_CTRL_LTRIGGER)) {   /* Select+R: mouse mode on / off (the PSPURP menu's item) */
-		if (r_edge) {
-			prefs.mouse = !prefs.mouse; m_active = prefs.mouse; m_warp = prefs.mouse; mouse_changed(3000);
-			if (state == ST_PREFS) prefs_fill();
-			notice(prefs.mouse ? "Mouse cursor on" : "Mouse cursor off");
-			lr_printf("note", "mouse: %s (Select+R)", prefs.mouse ? "on" : "off");
-		}
-		if (pad_now & PSP_CTRL_RTRIGGER) r_chord = 1;
-	}
-	if (r_chord) { pad_now &= ~PSP_CTRL_RTRIGGER; pad_prev &= ~PSP_CTRL_RTRIGGER; }   /* (the chord's R: no focus step until let go) */
+	/* Select+R removed: mouse wakes on stick move */
 	mouse_update(&pad); s_scrolled = 0;
 	unsigned quit = PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER | PSP_CTRL_START;
 	if ((pad_now & quit) == quit) { exit_requested = 1; return; }
@@ -4153,9 +4142,7 @@ static void update(void) {
 	int in_game = state == ST_SAY || state == ST_PAUSE || state == ST_TRANS || state == ST_RUN || state == ST_MENU || state == ST_MOVIE;
 	int was_skipping = skipping;
 	/* Triangle held: skip (not with L / R: L+R+Triangle is a chord; not on the keyboard, where it types a space) */
-	int skip_ok = in_game && state != ST_INPUT && state != ST_MENU;
-	int down_skip = (pad_now & PSP_CTRL_DOWN) && state == ST_SAY;
-	skipping = (((pad_now & PSP_CTRL_TRIANGLE) || down_skip) && !(pad_now & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) && skip_ok) || (autoplay_skip && in_game);
+	skipping = ((pad_now & PSP_CTRL_RIGHT) && !(pad_now & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) && in_game && state != ST_INPUT && state != ST_MENU) || (autoplay_skip && in_game);
 	if (was_skipping && !skipping) music_pending_tick();
 	music_pending_tick();
 	if ((debug_flags & 16384) && is_pers && pressed(PSP_CTRL_CROSS) && in_game) pers_dirty = 1;   /* debug: rewrite persistent.bin on every Cross */
@@ -4203,11 +4190,12 @@ static void update(void) {
 	case ST_RUN: run(); break;
 	case ST_SAY:
 		if (pressed(PSP_CTRL_START)) { open_sys(); break; }
-		if (box_hidden) { if (pressed(PSP_CTRL_SELECT) || pressed(PSP_CTRL_CROSS) || pressed(PSP_CTRL_CIRCLE)) box_hidden = 0; break; }
-		if (pressed(PSP_CTRL_SELECT) && !(pad_now & PSP_CTRL_RTRIGGER)) { box_hidden = 1; break; }
-		if (pressed(PSP_CTRL_RIGHT) || pressed(PSP_CTRL_SQUARE) || (m_wheel < 0 && !s_scrolled)) { back_state = ST_SAY; hist_scroll = 0; set_state(ST_HISTORY); break; }
-		if (pressed(PSP_CTRL_LEFT)) { prefs.afm = prefs.afm ? 0 : 2; break; }
-		if (pressed(PSP_CTRL_CIRCLE)) { if (prefs.mouse) open_sys(); else box_hidden = 1; break; }
+		if (pressed(PSP_CTRL_SELECT)) { box_hidden = !box_hidden; break; }
+		if (box_hidden) { if (pad_now & ~pad_prev & 0xF3F9) box_hidden = 0; break; }
+		if (pressed(PSP_CTRL_DOWN) || pressed(PSP_CTRL_UP) || (m_wheel < 0 && !s_scrolled)) { back_state = ST_SAY; hist_scroll = 0; set_state(ST_HISTORY); break; }
+		if (pressed(PSP_CTRL_LEFT)) { prefs.afm = prefs.afm ? 0 : 2; notice(prefs.afm ? "Auto: ON" : "Auto: OFF"); break; }
+		if (pressed(PSP_CTRL_CIRCLE)) { box_hidden = 1; break; }
+		if (pressed(PSP_CTRL_RTRIGGER)) adv = 1;
 		{
 			const char *lim = say_lim(), *pe = page_end();
 			int shown_all = lim >= pe, more_pages = (say_page + 1) * say_ps < nlines;
@@ -4305,7 +4293,7 @@ static void update(void) {
 		if (pressed(PSP_CTRL_DOWN) && hist_scroll > 0) hist_scroll--;
 		if (m_wheel < 0 && hist_scroll + 1 < nhist) hist_scroll++;             /* mouse wheel: down past the newest line returns */
 		if (m_wheel > 0) { if (hist_scroll > 0) hist_scroll--; else { set_state(back_state); break; } }
-		if (pressed(PSP_CTRL_CIRCLE) || pressed(PSP_CTRL_SQUARE) || pressed(PSP_CTRL_START)) set_state(back_state);
+		if (pressed(PSP_CTRL_CIRCLE) || pressed(PSP_CTRL_START)) set_state(back_state);
 		break;
 	case ST_MOVIE:
 		if (pressed(PSP_CTRL_START)) { open_sys(); break; }
