@@ -642,36 +642,6 @@ static int py_op(int op, int e, int *st, int *sf, int *pn) {
 			} else if (a3) {
 				for (int i = 0; i < na; i++) { av[k] = st[base + 1 + i]; af[k++] = (unsigned char)sf[base + 1 + i]; }
 				r = builtin(a3, self, selff, av, af, k, &rf);
-			} else if (selff == VT_LIST && h_ok(self, VT_LIST) && a1 >= 0 && a1 < nstr) {
-				const char *mn = str[a1];
-				if (!strcmp(mn, "Raise")) {
-					if (na >= 1 && h_find(self, 2, st[base + 1], sf[base + 1]) < 0)
-						h_push(self, st[base + 1], sf[base + 1]);
-					r = 0; rf = VT_NONE;
-				} else if (!strcmp(mn, "Drop")) {
-					if (na >= 1) {
-						int idx = h_find(self, 2, st[base + 1], sf[base + 1]);
-						if (idx >= 0) {
-							HObj *l = &hp[self];
-							memmove(&l->v[idx], &l->v[idx + 1], (l->cnt - idx - 1) * 4);
-							memmove(&l->f[idx], &l->f[idx + 1], l->cnt - idx - 1);
-							l->cnt--;
-						}
-					}
-					r = 0; rf = VT_NONE;
-				} else if (!strcmp(mn, "Has")) {
-					r = (na >= 1 && h_find(self, 2, st[base + 1], sf[base + 1]) >= 0) ? 1 : 0;
-					rf = 0;
-				} else if (!strcmp(mn, "Seen")) {
-					int had = (na >= 1 && h_find(self, 2, st[base + 1], sf[base + 1]) >= 0) ? 1 : 0;
-					if (!had && na >= 1) h_push(self, st[base + 1], sf[base + 1]);
-					r = had; rf = 0;
-				} else if (!strcmp(mn, "Reset")) {
-					hp[self].cnt = 0;
-					r = 0; rf = VT_NONE;
-				} else {
-					static int w; if (w++ < 8) lr_printf("warn", "python: no method %s on a %s value", mn, "non-object");
-				}
 			} else { static int w; if (w++ < 8) lr_printf("warn", "python: no method %s on a %s value", str[a1 >= 0 && a1 < nstr ? a1 : nstr], selff == VT_OBJ ? "object" : "non-object"); }
 		}
 		n = base; st[n] = r; sf[n] = rf; n++; break; }
@@ -879,28 +849,14 @@ static void py_class_attrs(void) {     /* class attribute holders, fresh (Cls.co
 	}
 }
 static void py_setup(unsigned heap_kb) {
-	hp_limit = heap_kb > 40000 ? 12u << 20 : 512u << 10;     /* 64 MB models: 12 MB for big VNs like Tiny Bunny */
+	hp_limit = heap_kb > 40000 ? 12u << 20 : 512u << 10;      /* 64 MB models: 2 MB of objects; PSP-1000: 512 KB */
 	if (!hp) h_new(2, -1, 0);
 	py_class_attrs();
 	if (nsub || ncls) lr_printf("py", "subs=%d classes=%d heap_limit_kb=%u init=%d", nsub, ncls, hp_limit >> 10, init_sub);
 }
-static void py_ensure_flag_vaults(void) {
-	for (int i = 0; i < nvar; i++) {
-		if (var_name[i] < 0 || var_name[i] >= nstr) continue;
-		const char *nm = str[var_name[i]];
-		if (!strcmp(nm, "SceneFlags") || !strcmp(nm, "Flags")) {
-			if (var_str[i] != VT_OBJ && var_str[i] != VT_LIST) {
-				int h = h_new(2, -1, 8);
-				if (h) { vars[i] = h; var_str[i] = VT_LIST; }
-			}
-		}
-	}
-}
 static void py_run_init(void) {      /* object-valued defaults / defines (converter's init subroutine) */
-	if (init_sub >= 0) {
-		py_class_attrs();
-		int rf; unsigned t0 = now_us(); call_sub(init_sub, NULL, NULL, 0, &rf);
-		lr_printf("py", "init: %u us, %d objects %u KB", now_us() - t0, hp_count, hp_bytes >> 10);
-	}
-	py_ensure_flag_vaults();
+	if (init_sub < 0) return;
+	py_class_attrs();
+	int rf; unsigned t0 = now_us(); call_sub(init_sub, NULL, NULL, 0, &rf);
+	lr_printf("py", "init: %u us, %d objects %u KB", now_us() - t0, hp_count, hp_bytes >> 10);
 }
