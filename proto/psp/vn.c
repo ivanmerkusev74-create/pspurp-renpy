@@ -295,7 +295,9 @@ static void data_path(const char *rel, char *out, int n) {
 static SceUID pak_fd_main = -1, pak_fd_loader = -1;
 static unsigned io_reads, io_bytes, io_us;
 /* reads a whole file / pak member into memory (one seek, large reads) */
+static int vread_oom;
 static unsigned char *vread(const char *path, int *len, SceUID *pfd) {
+	vread_oom = 0;
 	unsigned off = 0, sz = 0; char real[300]; SceUID f; int own = 1;
 	unsigned t0 = sceKernelGetSystemTimeLow();
 	if (path[0] == '@') {
@@ -310,6 +312,7 @@ static unsigned char *vread(const char *path, int *len, SceUID *pfd) {
 		sz = sceIoLseek32(f, 0, PSP_SEEK_END); sceIoLseek32(f, 0, PSP_SEEK_SET);
 	}
 	unsigned char *b = malloc(sz + 1);
+	if (!b) vread_oom = 1;
 	int got = 0, retried = 0;
 again:
 	while (b && got < (int)sz) {        /* 256 KB pieces: the audio threads get reads in between */
@@ -564,7 +567,7 @@ static void free_tex(Tex *t) { for (int i = 0; i < t->ntiles; i++) free(t->tl[i]
  * calling thread's pak fd), then its tiles are inflated from memory. */
 static int read_tex_fd(const char *path, Tex *t, SceUID *pfd) {
 	int len; unsigned char *m = vread(path, &len, pfd);
-	if (!m) return -1;
+	if (!m) return vread_oom ? -2 : -1;
 	unsigned char *h = m;
 	if (len < 24 || memcmp(h, "RTX2", 4)) { free(m); return -1; }
 	unsigned short fmt, w, hh, nt; unsigned extra;
@@ -638,7 +641,7 @@ static Tex *load_tex(int file, int preload) {
 	unsigned t0 = now_us();
 	int r = read_tex(path, &t);
 	while (r == -2 && evict_one(0)) r = read_tex(path, &t);
-	if (r < 0 || ntex >= MAXTEX) { static unsigned warned; if (warned++ < 4) lr_printf("warn", "texture %s failed (%d)", path, r); return NULL; }
+	if (r < 0 || ntex >= MAXTEX) { static unsigned warned; if (warned++ < 32) lr_printf("warn", "texture %s failed (%d)", path, r); return NULL; }
 	unsigned dt = now_us() - t0;
 	tex_loads++; tex_load_us_total += dt; if (dt > tex_load_us_max) tex_load_us_max = dt;
 	if (preload) preloads++;
@@ -4475,7 +4478,7 @@ int main(int argc, char *argv[]) {
 	vm_list("at start");
 	vm_note("start");
 	unsigned heap_kb = lr_heap_kb_value();
-	tex_budget = heap_kb > 40000 ? 24u << 20 : 6u << 20;
+	tex_budget = heap_kb > 40000 ? 16u << 20 : 6u << 20;
 #ifdef VN_HOST
 	tex_budget = 1u << 30;                                         /* host (original scale): no texture budget */
 #endif          /* 64 MB model: 24 MB of textures (STP peaks at 24 MB heap with 16), 32 MB: 6 MB */
