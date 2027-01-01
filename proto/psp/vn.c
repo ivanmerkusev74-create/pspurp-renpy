@@ -4554,9 +4554,9 @@ int main(int argc, char *argv[]) {
 	while (!exit_requested) {
 		unsigned f0 = now_us();
 		memset(&fc, 0, sizeof fc);
-		wd_where = 0; update(); fc.upd = now_us() - f0;
-		wd_where = 1; loader_collect();
-		wd_where = 2; preload_tick();
+		wd_where = 0; update(); unsigned _t1 = now_us(); fc.upd = _t1 - f0;
+		wd_where = 1; loader_collect(); unsigned _t2 = now_us();
+		wd_where = 2; preload_tick(); unsigned _t3 = now_us();
 		wd_where = 3;
 		wd_where = 4; render(); wd_where = 5;
 		unsigned f1 = now_us();
@@ -4564,6 +4564,9 @@ int main(int argc, char *argv[]) {
 		{	/* frame cost windows: periodic, this transition, and the shown-screen set (logged when it changes) */
 			unsigned f2 = now_us(); fc.idle = f2 - f1;
 			static unsigned last_f2; unsigned period = last_f2 ? f2 - last_f2 : f2 - f0; last_f2 = f2;
+			static int _slow_n;
+			if (period > 50000 && _slow_n++ < 40)
+				lr_printf("slow", "ms=%u upd=%u lc=%u pt=%u rn=%u pace=%u st=%d pc=%d nsh=%d", period/1000, (_t1-f0)/1000, (_t2-_t1)/1000, (_t3-_t2)/1000, (f1-_t3)/1000, (f2-f1)/1000, state, pc, nshown);
 			fstat_add(&fs_per, period); if (state == ST_TRANS) fstat_add(&fs_tr, period);
 			static unsigned win_sig; static char win_name[48]; static int win_logs;
 			unsigned sig = 0; for (int i = 0; i < nsshown; i++) sig = sig * 31 + (unsigned)sshown[i].scr * 2 + 1;
