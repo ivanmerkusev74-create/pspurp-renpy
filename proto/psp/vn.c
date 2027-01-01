@@ -2647,9 +2647,10 @@ static int preload_scan(int p) {
 				if (t->layered) { want = e->attr < 0 || e->dflt; for (int k = 0; k < c[4]; k++) if (c[5 + k] == e->attr) want = 1; }
 				else if (c[4] && !strcmp(str[e->attr], str[c[5]])) want = 1;
 				else if (!c[4] && j == 0) want = 1;
+				if (!want) continue;
 				int ef = e->file;
 				if (ef >= 0 && ef < nfile && files[ef].kind == 9) { int g = grp_of(ef); if (g >= 0 && grp_n[g] == 1) ef = grp_kids[g][0].f; }   /* a shifted layer (offset): its picture */
-				if (!want || ef < 0 || ef >= nfile || files[ef].kind != 0 || find_tex(ef) || loader_busy(ef) >= 0) continue;
+				if (ef < 0 || ef >= nfile || files[ef].kind != 0 || find_tex(ef) || loader_busy(ef) >= 0) continue;
 				if (lq_sema < 0) { load_tex(ef, 1); return 0; }      /* no loader: one synchronous load per frame */
 				if (!loader_request(ef)) return 0;
 			}
@@ -2678,12 +2679,20 @@ static int preload_scan(int p) {
 /* while the player reads (or chooses), the images the next scene needs are loaded in the background, so a
  * transition does not stall on its first frame */
 static void preload_tick(void) {
-	if (now_ms() - state_since < 120) return;
-	if (state == ST_SAY || state == ST_PAUSE) { preload_scan(pc); return; }
-	if (state == ST_MENU && list.n) {
-		if (!preload_scan(list.val[list.sel])) return;    /* the focused choice first */
-		for (int i = 0; i < list.n; i++) if (!preload_scan(list.val[i])) return;
+	static int pl_pc = -1, pl_st = -1, pl_sel = -1;
+	static unsigned pl_retry_ms;
+	unsigned now = now_ms();
+	if (now - state_since < 120) return;
+	int same = (state == pl_st && pc == pl_pc && (state != ST_MENU || list.sel == pl_sel));
+	if (same && (!pl_retry_ms || now - pl_retry_ms < 500)) return;
+	pl_st = state; pl_pc = pc; pl_sel = list.sel;
+	int done = 1;
+	if (state == ST_SAY || state == ST_PAUSE) done = preload_scan(pc);
+	else if (state == ST_MENU && list.n) {
+		done = preload_scan(list.val[list.sel]);    /* the focused choice first */
+		for (int i = 0; done && i < list.n; i++) done = preload_scan(list.val[i]);
 	}
+	pl_retry_ms = done ? 0 : (now | 1);
 }
 
 /* ------------------------------------------------------------------------------------------------ saves */
